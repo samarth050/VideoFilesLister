@@ -165,6 +165,7 @@ from utils.helpers import (
 
 from utils.movie_scraper import scrape_movie, scrape_category_urls, scrape_category_entries
 from videosnapper.tabs import VideoSnapperTabs
+from ui.recovery_tab import RecoveryTab
 from videosnapper.worker import (
     DEFAULT_CONTACT_SHEET_COLS,
     DEFAULT_CONTACT_SHEET_ROWS,
@@ -224,6 +225,21 @@ class ExportDialog:
 def normalize_name(text):
     return re.sub(r'[^a-z0-9]', '', text.lower())
 
+def normalize_record_name(text):
+    """Normalize record names while treating punctuation and year placement alike.
+
+    A numeric part of a title is meaningful (for example, ``Agent 77``), so
+    only four-digit years are removed.  This lets names such as
+    ``Agent.77.1970`` and ``Agent 77 (1970)`` share the same match key.
+    """
+    if not text:
+        return ""
+
+    name = str(text).lower()
+    name = re.sub(r"(?:19|20)\d{2}", " ", name)
+    name = re.sub(r"[^a-z0-9]+", " ", name)
+    return name.replace(" ", "")
+
 def normalize_title_for_match(text):
     if not text:
         return ""
@@ -234,7 +250,6 @@ def normalize_title_for_match(text):
     title = re.sub(r"(19|20)\d{2}", " ", title)
     title = re.sub(r"\b(the|a|an)\b", " ", title)
     title = re.sub(r"[^a-z0-9]+", " ", title)
-    title = re.sub(r"\b\d+\b", " ", title)
     title = re.sub(r"\s+", " ", title).strip()
     return title.replace(" ", "")
 
@@ -840,8 +855,7 @@ class FileListerApp:
         if not name:
             return None, None
 
-        target_clean = re.sub(r'(19|20)\d{2}', '', name)
-        target_norm = normalize_name(target_clean)
+        target_norm = normalize_record_name(name)
 
         conn = self.get_connection()
         cur = conn.cursor()
@@ -866,8 +880,7 @@ class FileListerApp:
             effective_year = db_year if db_year else extracted_year
 
             # Normalize DB filename
-            db_clean = re.sub(r'(19|20)\d{2}', '', file_name)
-            db_norm = normalize_name(db_clean)
+            db_norm = normalize_record_name(file_name)
 
             # Name must match
             if db_norm != target_norm:
@@ -2317,6 +2330,7 @@ class FileListerApp:
         self.movie_details_tab = ttk.Frame(self.notebook, style="Main.TFrame")
         self.update_tab = ttk.Frame(self.notebook, style="Main.TFrame")
         self.missing_online_tab = ttk.Frame(self.notebook, style="Main.TFrame")
+        recovery_tab = ttk.Frame(self.notebook, style="Main.TFrame")
         dup_tab = ttk.Frame(self.notebook, style="Main.TFrame")
         # VideoSnapper is integrated into the same Notebook/root. These are
         # feature tabs only; no second application window is created.
@@ -2332,6 +2346,7 @@ class FileListerApp:
             (self.movie_details_tab, "Movie Details", "movie.png"),
             (self.update_tab, "Update", "update.png"),
             (self.missing_online_tab, "To Download", "download.png"),
+            (recovery_tab, "Storage Recovery", "folder.png"),
             (dup_tab, "Duplicates", "duplicates.png"),
             # VideoSnapper tabs intentionally have no separate icons so they
             # inherit the FileLister notebook styling.
@@ -2360,6 +2375,7 @@ class FileListerApp:
         self.setup_movie_details_tab(self.movie_details_tab)
         self.setup_update_tab(self.update_tab)
         self.setup_missing_online_tab(self.missing_online_tab)
+        self.recovery_tab = RecoveryTab(self, recovery_tab)
         self.setup_duplicates_tab(dup_tab)
         self.build_gallery_ui()
         self.videosnapper = VideoSnapperTabs(self, self.notebook)
@@ -2377,6 +2393,10 @@ class FileListerApp:
 
         elif selected_tab == "SQLite Viewer":
             if self.current_db_path:
+                # Recovery and other tabs can change Files.storage_id while
+                # the viewer remains cached.  Keep the filter choices in sync
+                # whenever the viewer becomes active.
+                self.load_storage_ids_from_db()
                 if not os.path.exists(self.current_db_path):
                     try:
                         init_db(self.current_db_path, fresh=True)
@@ -4252,8 +4272,7 @@ class FileListerApp:
             return ""
 
         base = os.path.splitext(str(name))[0]
-        base = re.sub(r"(19|20)\d{2}", "", base)
-        return normalize_name(base)
+        return normalize_record_name(base)
 
     def filter_missing_online_records(self):
         rows = list(self.missing_online_rows)
