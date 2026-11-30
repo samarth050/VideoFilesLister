@@ -237,6 +237,16 @@ CREATE TABLE IF NOT EXISTS Categories (
     name TEXT UNIQUE NOT NULL
 );
 """
+STORAGE_CAPACITY_TABLE_SQL = """
+CREATE TABLE IF NOT EXISTS StorageCapacity (
+    storage_id TEXT PRIMARY KEY,
+    media_path TEXT NOT NULL,
+    total_bytes INTEGER NOT NULL,
+    used_bytes INTEGER NOT NULL,
+    free_bytes INTEGER NOT NULL,
+    scanned_at TEXT NOT NULL
+);
+"""
 DB_SELECT_ALL = """
 SELECT
     f.id,

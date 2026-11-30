@@ -166,6 +166,7 @@ from utils.helpers import (
 from utils.movie_scraper import scrape_movie, scrape_category_urls, scrape_category_entries
 from videosnapper.tabs import VideoSnapperTabs
 from ui.recovery_tab import RecoveryTab
+from ui.storage_capacity_tab import StorageCapacityTab
 from videosnapper.worker import (
     DEFAULT_CONTACT_SHEET_COLS,
     DEFAULT_CONTACT_SHEET_ROWS,
@@ -2333,6 +2334,7 @@ class FileListerApp:
         self.update_tab = ttk.Frame(self.notebook, style="Main.TFrame")
         self.missing_online_tab = ttk.Frame(self.notebook, style="Main.TFrame")
         recovery_tab = ttk.Frame(self.notebook, style="Main.TFrame")
+        capacity_tab = ttk.Frame(self.notebook, style="Main.TFrame")
         dup_tab = ttk.Frame(self.notebook, style="Main.TFrame")
         # VideoSnapper is integrated into the same Notebook/root. These are
         # feature tabs only; no second application window is created.
@@ -2349,6 +2351,7 @@ class FileListerApp:
             (self.update_tab, "Update", "update.png"),
             (self.missing_online_tab, "To Download", "download.png"),
             (recovery_tab, "Storage Recovery", "folder.png"),
+            (capacity_tab, "Storage Capacity", "database.png"),
             (dup_tab, "Duplicates", "duplicates.png"),
             # VideoSnapper tabs intentionally have no separate icons so they
             # inherit the FileLister notebook styling.
@@ -2378,6 +2381,7 @@ class FileListerApp:
         self.setup_update_tab(self.update_tab)
         self.setup_missing_online_tab(self.missing_online_tab)
         self.recovery_tab = RecoveryTab(self, recovery_tab)
+        self.storage_capacity_tab = StorageCapacityTab(self, capacity_tab)
         self.setup_duplicates_tab(dup_tab)
         self.build_gallery_ui()
         self.videosnapper = VideoSnapperTabs(self, self.notebook)
@@ -2441,6 +2445,10 @@ class FileListerApp:
             self.load_gallery_categories()
             self.load_storage_ids_from_db()
             self.load_gallery()
+
+        elif selected_tab == "Storage Capacity":
+            self.load_storage_ids_from_db()
+            self.storage_capacity_tab.refresh_storage_ids()
 
         elif selected_tab == "Movie Details":
             if self.selected_file_id:
@@ -3502,6 +3510,7 @@ class FileListerApp:
         self._set_folder_scan_controls(True)
         self.scan_progress_var.set("Completed")
         self.status_var.set("Move/Copy completed.")
+        self.refresh_storage_capacity()
         value = self.storage_id_var.get().strip()
         return value if value else "UNKNOWN"
 
@@ -3725,6 +3734,7 @@ class FileListerApp:
             self.load_db_records()
             self.update_db_statistics()
             self.update_status_bar_db_info()
+            self.refresh_storage_capacity()
 
         # ---------- Double click open ----------
         def on_double_click(event):
@@ -3834,6 +3844,7 @@ class FileListerApp:
             self.load_db_records()
             self.update_db_statistics()
             self.update_status_bar_db_info()
+            self.refresh_storage_capacity()
 
         except Exception as e:
             messagebox.showerror("Insert Error", f"Operation failed:\n{e}")
@@ -4749,6 +4760,7 @@ class FileListerApp:
             self.load_duplicate_records()
             self.update_db_statistics()
             self.update_status_bar_db_info()
+            self.refresh_storage_capacity()
 
         except Exception as e:
             messagebox.showerror("Error", f"Delete failed: {e}")
@@ -5103,6 +5115,7 @@ class FileListerApp:
 
             self.update_db_statistics()
             self.update_status_bar_db_info()
+            self.refresh_storage_capacity()
 
         except Exception as e:
             messagebox.showerror(
@@ -5202,6 +5215,7 @@ class FileListerApp:
             # ✅ AUTO refresh SQLite tab after export
             self.current_page = 0
             self.load_db_records()
+            self.refresh_storage_capacity()
 
             messagebox.showinfo(
                 "Export complete",
@@ -5270,6 +5284,7 @@ class FileListerApp:
                 return
 
             self.load_db_records()
+            self.refresh_storage_capacity()
             self.update_db_statistics()
             self.update_status_bar_db_info()
 
@@ -5342,6 +5357,15 @@ class FileListerApp:
             self.db_year_var.set(current)
         else:
             self.db_year_var.set("All")
+
+    def refresh_storage_capacity(self, storage_ids=None):
+        """Refresh saved physical-capacity snapshots after catalogue changes."""
+        tab = getattr(self, "storage_capacity_tab", None)
+        if tab is None:
+            return
+        tab.refresh_storage_ids()
+        if storage_ids:
+            tab.refresh_saved_capacities(storage_ids)
 
     def load_storage_ids_from_db(self):
         if not self.current_db_path or not os.path.exists(self.current_db_path):
@@ -6741,6 +6765,7 @@ class FileListerApp:
             self.load_db_records()
             self.update_db_statistics()
             self.update_status_bar_db_info()
+            self.refresh_storage_capacity()
 
         except Exception as e:
             messagebox.showerror("Error", f"Failed to delete record: {e}")
@@ -7381,6 +7406,7 @@ class FileListerApp:
             self._db_last_mtime = None
         self._db_last_path = self.current_db_path
         self._db_loaded = True
+        self.refresh_storage_capacity()
 
     def _load_db_records_error(self, error):
         self.db_load_in_progress = False
@@ -7674,6 +7700,7 @@ class FileListerApp:
             self.load_db_records()
             self.update_db_statistics()
             self.update_status_bar_db_info()
+            self.refresh_storage_capacity()
 
             messagebox.showinfo("Success", "Deleted selected rows")
 
@@ -7697,6 +7724,7 @@ class FileListerApp:
             self.load_db_records()
             self.update_db_statistics()
             self.update_status_bar_db_info()
+            self.refresh_storage_capacity()
 
             messagebox.showinfo("Success", "All rows deleted")
         except Exception as e:

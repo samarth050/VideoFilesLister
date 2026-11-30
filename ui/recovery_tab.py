@@ -346,6 +346,7 @@ class RecoveryTab:
             self.app.load_db_records()
             self.app.update_db_statistics()
             self.app.update_status_bar_db_info()
+            self.app.refresh_storage_capacity()
             self.status_var.set(f"Applied {count} approved matches transactionally.")
         except Exception as exc:
             messagebox.showerror("Recovery", str(exc), parent=self.parent)
@@ -379,6 +380,7 @@ class RecoveryTab:
         try:
             from recovery.recovery_database import RecoveryDatabase
             count = RecoveryDatabase(self.app.current_db_path).rollback_batch(self.batch_id)
+            self.app.refresh_storage_capacity()
             self.status_var.set(f"Rolled back {count} matches and restored their original values.")
         except Exception as exc:
             messagebox.showerror("Recovery", str(exc), parent=self.parent)
