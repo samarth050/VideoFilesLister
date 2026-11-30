@@ -16,6 +16,40 @@ def normalize_filename(filename):
 class RecoveryMatcher:
     """Creates proposals only; never writes to SQLite."""
 
+    def exclude_exact_storage_records(self, recovered_files, database_records):
+        """Remove recovered files already represented by the target storage.
+
+        A recovered file is considered an exact existing record when its
+        filename and size match a target-storage row.  When both sides have a
+        hash, the hash must also match.  Matching is one-to-one so duplicate
+        files cannot all be suppressed by a single database row.
+        """
+        by_name_size = defaultdict(list)
+        for row in database_records:
+            record = self._as_dict(row)
+            key = (self._db_filename(record).casefold(), int(record.get("size_bytes") or 0))
+            by_name_size[key].append(record)
+
+        remaining = []
+        already_present = 0
+        for item in recovered_files:
+            key = (item.filename.casefold(), item.size_bytes)
+            candidates = by_name_size.get(key, [])
+            matching_index = next(
+                (
+                    index for index, record in enumerate(candidates)
+                    if not record.get("file_hash") or not item.sha256
+                    or str(record["file_hash"]).casefold() == item.sha256.casefold()
+                ),
+                None,
+            )
+            if matching_index is None:
+                remaining.append(item)
+            else:
+                candidates.pop(matching_index)
+                already_present += 1
+        return remaining, already_present
+
     def match(self, recovered_files, database_records):
         # DB record tuple/dict keys: id,file_name,extension,size_bytes,storage_id,full_path,file_hash
         by_hash = defaultdict(list)

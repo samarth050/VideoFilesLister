@@ -177,21 +177,24 @@ class RecoveryTab:
         self.progress.configure(value=0, maximum=100)
         self.worker = threading.Thread(
             target=self._worker_run,
-            args=(db_path, old_sid, root, self.use_hash_var.get()),
+            args=(db_path, old_sid, self.new_storage_var.get().strip(), root, self.use_hash_var.get()),
             daemon=True
         )
         self.worker.start()
 
-    def _worker_run(self, db_path, old_sid, root, use_hash=False):
+    def _worker_run(self, db_path, old_sid, new_sid, root, use_hash=False):
         try:
             manager = RecoveryManager(db_path)
             inventory, matches = manager.run_inventory_and_match(
                 old_sid, root,
                 progress_callback=lambda *args: self.queue.put(("progress", args)),
                 cancel_event=self.cancel_event,
-                use_hash=use_hash
+                use_hash=use_hash,
+                new_storage_id=new_sid
             )
-            self.queue.put(("complete", (inventory, matches, self.cancel_event.is_set())))
+            self.queue.put(("complete", (
+                inventory, matches, self.cancel_event.is_set(), manager.already_present_count
+            )))
         except Exception as exc:
             self.queue.put(("error", str(exc)))
 
@@ -216,14 +219,31 @@ class RecoveryTab:
                     elif args and args[0] == "scan_error":
                         self.status_var.set(f"Skipped unreadable file: {args[1]}")
                 elif kind == "complete":
-                    self.inventory, self.matches, cancelled = payload
-                    self._display_results()
+                    self.inventory, self.matches, cancelled, already_present = payload
+                    self._display_results(already_present)
                     self.scan_button.configure(state="normal")
                     self.cancel_button.configure(state="disabled")
-                    self.status_var.set(
-                        "Cancelled; partial results shown." if cancelled
-                        else "Scan and matching completed. No main database records were changed."
-                    )
+                    if cancelled:
+                        self.status_var.set("Cancelled; partial results shown.")
+                    elif already_present and already_present == len(self.inventory):
+                        messagebox.showinfo(
+                            "Recovery",
+                            "All files/records in the recovered folder are already part "
+                            "of the new Storage ID for this session.",
+                            parent=self.parent,
+                        )
+                        self.status_var.set(
+                            "All recovered files are already part of the new Storage ID."
+                        )
+                    elif already_present:
+                        self.status_var.set(
+                            f"Scan completed. Skipped {already_present} file(s) already "
+                            "part of the new Storage ID."
+                        )
+                    else:
+                        self.status_var.set(
+                            "Scan and matching completed. No main database records were changed."
+                        )
                 elif kind == "error":
                     self.scan_button.configure(state="normal")
                     self.cancel_button.configure(state="disabled")
@@ -233,7 +253,7 @@ class RecoveryTab:
             pass
         self.parent.after(150, self._poll_queue)
 
-    def _display_results(self):
+    def _display_results(self, already_present=0):
         self.batch_id = None
         self.history_ids = {}
         if self.matches:
