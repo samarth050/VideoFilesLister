@@ -341,6 +341,7 @@ class FileListerApp:
         self.dup_all_rows = []
         self.dup_current_page = 0
         self.dup_total_pages = 0
+        self.dup_storage_mode = tk.StringVar(value="include")
         # --- Covers local path
         self.category_var = tk.StringVar()
         self.db_category_var = tk.StringVar()
@@ -4459,6 +4460,39 @@ class FileListerApp:
         top = tk.Frame(parent)
         top.pack(fill="x", padx=5, pady=5)
 
+        storage_filter = tk.LabelFrame(top, text="Storage IDs to search")
+        storage_filter.pack(side="left", padx=(0, 8))
+        tk.Label(storage_filter, text="Select one or more (empty = all):").pack(anchor="w")
+        list_frame = tk.Frame(storage_filter)
+        list_frame.pack(side="left")
+        self.dup_storage_listbox = tk.Listbox(
+            list_frame, height=4, width=28, selectmode=tk.EXTENDED,
+            exportselection=False
+        )
+        self.dup_storage_listbox.pack(side="left")
+        list_scroll = tk.Scrollbar(
+            list_frame, orient="vertical", command=self.dup_storage_listbox.yview
+        )
+        list_scroll.pack(side="left", fill="y")
+        self.dup_storage_listbox.configure(yscrollcommand=list_scroll.set)
+
+        mode_frame = tk.Frame(storage_filter)
+        mode_frame.pack(side="left", padx=8, anchor="n")
+        tk.Radiobutton(
+            mode_frame, text="Include selected", variable=self.dup_storage_mode,
+            value="include"
+        ).pack(anchor="w")
+        tk.Radiobutton(
+            mode_frame, text="Exclude selected", variable=self.dup_storage_mode,
+            value="exclude"
+        ).pack(anchor="w")
+        tk.Button(
+            mode_frame, text="Select all", command=self.select_all_duplicate_storage_ids
+        ).pack(anchor="w", pady=(4, 0))
+        tk.Button(
+            mode_frame, text="Clear selection", command=self.clear_duplicate_storage_ids
+        ).pack(anchor="w")
+
         tk.Button(top, text="Scan Duplicates",
                 command=self.load_duplicate_records).pack(side="left", padx=4)
 
@@ -4580,7 +4614,11 @@ class FileListerApp:
 
         try:
             conn = self.get_connection()
-            groups = analyze_duplicates(conn)
+            selected_storage_ids = self.get_selected_duplicate_storage_ids()
+            if self.dup_storage_mode.get() == "exclude":
+                groups = analyze_duplicates(conn, exclude_storage_ids=selected_storage_ids)
+            else:
+                groups = analyze_duplicates(conn, include_storage_ids=selected_storage_ids)
             conn.close()
 
             if not groups:
@@ -4656,6 +4694,23 @@ class FileListerApp:
         self.dup_total_pages = (total - 1) // self.page_size + 1 if total > 0 else 1
         self.dup_current_page = 0
         self.show_dup_page(0)
+
+    def get_selected_duplicate_storage_ids(self):
+        """Return the exact Storage ID values selected in the duplicate filter."""
+        if not hasattr(self, "dup_storage_listbox"):
+            return []
+        return [
+            self.dup_storage_listbox.get(index)
+            for index in self.dup_storage_listbox.curselection()
+        ]
+
+    def select_all_duplicate_storage_ids(self):
+        if hasattr(self, "dup_storage_listbox"):
+            self.dup_storage_listbox.select_set(0, tk.END)
+
+    def clear_duplicate_storage_ids(self):
+        if hasattr(self, "dup_storage_listbox"):
+            self.dup_storage_listbox.selection_clear(0, tk.END)
     
 
 
@@ -5333,6 +5388,11 @@ class FileListerApp:
             # ---------- File Lister tab combo (NEW) ----------
             if hasattr(self, "storage_id_combo"):
                 self.storage_id_combo["values"] = ids
+
+            if hasattr(self, "dup_storage_listbox"):
+                self.dup_storage_listbox.delete(0, tk.END)
+                for storage_id in raw_ids:
+                    self.dup_storage_listbox.insert(tk.END, storage_id)
 
         except Exception as e:
             print("Storage ID dropdown load error:", e)

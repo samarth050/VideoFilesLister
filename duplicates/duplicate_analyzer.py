@@ -36,9 +36,11 @@ def extension(name: str) -> str:
 # Main public API
 # -------------------------------
 
-def analyze_duplicates(conn):
+def analyze_duplicates(conn, include_storage_ids=None, exclude_storage_ids=None):
     """
     conn = sqlite3 connection
+    include_storage_ids = optional storage IDs to search exclusively
+    exclude_storage_ids = optional storage IDs to omit from the search
 
     RETURNS: list of groups
 
@@ -51,7 +53,11 @@ def analyze_duplicates(conn):
     }
     """
 
-    rows = fetch_all_files(conn)
+    rows = fetch_all_files(
+        conn,
+        include_storage_ids=include_storage_ids,
+        exclude_storage_ids=exclude_storage_ids,
+    )
 
     results = []
     used_ids = set()
@@ -124,12 +130,12 @@ def analyze_duplicates(conn):
 # DB Access
 # -------------------------------
 
-def fetch_all_files(conn):
+def fetch_all_files(conn, include_storage_ids=None, exclude_storage_ids=None):
     """
     Adjust column names here ONLY if your DB schema differs.
     """
     cursor = conn.cursor()
-    cursor.execute("""
+    query = """
         SELECT
             id,
             file_name,
@@ -139,7 +145,22 @@ def fetch_all_files(conn):
             full_path,
             creation_date
         FROM Files
-    """)
+    """
+    params = []
+    include_storage_ids = tuple(dict.fromkeys(include_storage_ids or ()))
+    exclude_storage_ids = tuple(dict.fromkeys(exclude_storage_ids or ()))
+    conditions = []
+    if include_storage_ids:
+        placeholders = ",".join("?" for _ in include_storage_ids)
+        conditions.append(f"storage_id IN ({placeholders})")
+        params.extend(include_storage_ids)
+    if exclude_storage_ids:
+        placeholders = ",".join("?" for _ in exclude_storage_ids)
+        conditions.append(f"(storage_id IS NULL OR storage_id NOT IN ({placeholders}))")
+        params.extend(exclude_storage_ids)
+    if conditions:
+        query += " WHERE " + " AND ".join(conditions)
+    cursor.execute(query, params)
     cols = [d[0] for d in cursor.description]
     return [dict(zip(cols, row)) for row in cursor.fetchall()]
 
