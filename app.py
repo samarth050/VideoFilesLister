@@ -612,8 +612,9 @@ class FileListerApp:
         self.root.update()
 
     def get_connection(self):
-        conn = sqlite3.connect(self.current_db_path)
+        conn = sqlite3.connect(self.current_db_path, timeout=30)
         conn.execute("PRAGMA foreign_keys = ON")
+        conn.execute("PRAGMA busy_timeout = 30000")
         return conn
 
     def get_storage_id(self):
@@ -4735,6 +4736,7 @@ class FileListerApp:
         ):
             return
 
+        conn = None
         try:
             conn = self.get_connection()
             cur = conn.cursor()
@@ -4750,6 +4752,9 @@ class FileListerApp:
 
         except Exception as e:
             messagebox.showerror("Error", f"Delete failed: {e}")
+        finally:
+            if conn is not None:
+                conn.close()
 
 
 
@@ -6690,6 +6695,7 @@ class FileListerApp:
         ):
             return
 
+        conn = None
         try:
             conn = self.get_connection()
             cur = conn.cursor()
@@ -6738,6 +6744,9 @@ class FileListerApp:
 
         except Exception as e:
             messagebox.showerror("Error", f"Failed to delete record: {e}")
+        finally:
+            if conn is not None:
+                conn.close()
 
 
     def recreate_database(self):
