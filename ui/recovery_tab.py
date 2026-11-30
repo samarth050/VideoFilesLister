@@ -124,6 +124,7 @@ class RecoveryTab:
         for col in columns:
             self.tree.heading(col, text=headings[col])
             self.tree.column(col, width=widths[col], anchor="w")
+        self.tree.tag_configure("applied", foreground="#666666")
         yscroll = ttk.Scrollbar(result_frame, orient="vertical", command=self.tree.yview)
         xscroll = ttk.Scrollbar(result_frame, orient="horizontal", command=self.tree.xview)
         self.tree.configure(yscrollcommand=yscroll.set, xscrollcommand=xscroll.set)
@@ -292,6 +293,8 @@ class RecoveryTab:
         for item_id in selected:
             index = int(self.tree.item(item_id, "tags")[0])
             match = self.matches[index]
+            if self.tree.item(item_id, "values")[0] == "APPLIED":
+                continue
             history_id = self.history_ids.get(match.file_id)
             if history_id is not None:
                 history_ids.append(history_id)
@@ -332,14 +335,42 @@ class RecoveryTab:
             return
         try:
             from recovery.recovery_database import RecoveryDatabase
-            count = RecoveryDatabase(self.app.current_db_path).apply_batch(self.batch_id)
+            database = RecoveryDatabase(self.app.current_db_path)
+            count = database.apply_batch(self.batch_id)
+            self._refresh_applied_results(database.get_batch_matches(self.batch_id))
             # Applying a batch changes Files.storage_id.  Refresh the shared
-            # storage-ID controls immediately so the new ID is available in
-            # the SQLite Viewer without requiring a tab switch or app restart.
+            # storage-ID controls and the cached SQLite Viewer records
+            # immediately, so the new ID is visible without requiring a tab
+            # switch or app restart.
             self.app.load_storage_ids_from_db()
+            self.app.load_db_records()
+            self.app.update_db_statistics()
+            self.app.update_status_bar_db_info()
             self.status_var.set(f"Applied {count} approved matches transactionally.")
         except Exception as exc:
             messagebox.showerror("Recovery", str(exc), parent=self.parent)
+
+    def _refresh_applied_results(self, history):
+        """Update proposed-match rows after their database records are applied."""
+        applied_by_file_id = {
+            row["file_id"]: row
+            for row in history
+            if row["applied_at"] and not row["rolled_back_at"]
+        }
+
+        for item_id in self.tree.get_children():
+            index = int(self.tree.item(item_id, "tags")[0])
+            match = self.matches[index]
+            row = applied_by_file_id.get(match.file_id)
+            if row is None:
+                continue
+
+            values = list(self.tree.item(item_id, "values"))
+            values[0] = "APPLIED"
+            values[5] = (
+                f"Applied to Storage ID: {row['proposed_storage_id']}"
+            )
+            self.tree.item(item_id, values=values, tags=(str(index), "applied"))
 
     def rollback_batch(self):
         if not self.batch_id:

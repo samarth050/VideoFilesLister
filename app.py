@@ -5830,7 +5830,7 @@ class FileListerApp:
         tree_frame.pack(fill="x", padx=8, pady=2)
         tree_frame.pack_propagate(False)
 
-        cols = ("No", "Name", "Ext", "Size", "Storage", "Year", "Category")
+        cols = ("No", "Name", "Ext", "Size", "Storage ID", "Year", "Category")
         self.db_tree = ttk.Treeview(
             tree_frame,
             columns=cols,
@@ -5853,7 +5853,7 @@ class FileListerApp:
         self.db_tree.column("Name", width=300, anchor="w")
         self.db_tree.column("Ext", width=60, anchor="center", stretch=False)
         self.db_tree.column("Size", width=95, anchor="e", stretch=False)
-        self.db_tree.column("Storage", width=140, anchor="w")
+        self.db_tree.column("Storage ID", width=140, anchor="w")
         self.db_tree.column("Year", width=65, anchor="center", stretch=False)
         self.db_tree.column("Category", width=190, anchor="w")
 
@@ -7423,7 +7423,7 @@ class FileListerApp:
 
     
     def auto_resize_columns(self, display_rows):
-        cols = ("ID", "Name", "Ext", "Size", "Storage", "Year", "Category")
+        cols = ("ID", "Name", "Ext", "Size", "Storage ID", "Year", "Category")
         maxw = [self._font.measure(c+"  ") for c in cols]
         for row in display_rows:
             for i, cell in enumerate(row):
@@ -7588,7 +7588,7 @@ class FileListerApp:
             "Name": 1,
             "Ext": 2,
             "Size": 3,
-            "Storage": 4,
+            "Storage ID": 4,
             "Year": 5,
             "Category": 6
         }
