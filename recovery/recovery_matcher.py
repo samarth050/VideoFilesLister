@@ -16,6 +16,19 @@ def normalize_filename(filename):
 class RecoveryMatcher:
     """Creates proposals only; never writes to SQLite."""
 
+    @staticmethod
+    def _match_name_for_record(record):
+        # DVD records are folder-backed pseudo-files.  FileLister stores the
+        # folder name in file_name and "DVD" in extension, while the recovery
+        # scanner exposes the same two logical fields.
+        if str(record.get("extension") or "").casefold() == "dvd":
+            return str(record.get("file_name") or "")
+        return RecoveryMatcher._db_filename(record)
+
+    @staticmethod
+    def _match_name_for_item(item):
+        return item.filename
+
     def exclude_exact_storage_records(self, recovered_files, database_records):
         """Remove recovered files already represented by the target storage.
 
@@ -27,13 +40,14 @@ class RecoveryMatcher:
         by_name_size = defaultdict(list)
         for row in database_records:
             record = self._as_dict(row)
-            key = (self._db_filename(record).casefold(), int(record.get("size_bytes") or 0))
+            key = (self._match_name_for_record(record).casefold(),
+                   int(record.get("size_bytes") or 0))
             by_name_size[key].append(record)
 
         remaining = []
         already_present = 0
         for item in recovered_files:
-            key = (item.filename.casefold(), item.size_bytes)
+            key = (self._match_name_for_item(item).casefold(), item.size_bytes)
             candidates = by_name_size.get(key, [])
             matching_index = next(
                 (
@@ -60,9 +74,10 @@ class RecoveryMatcher:
             if rec.get("file_hash"):
                 by_hash[str(rec["file_hash"]).lower()].append(rec)
             db_fullname = self._db_filename(rec)
-            key = (db_fullname.casefold(), int(rec.get("size_bytes") or 0))
+            match_name = self._match_name_for_record(rec)
+            key = (match_name.casefold(), int(rec.get("size_bytes") or 0))
             by_name_size[key].append(rec)
-            norm_key = (normalize_filename(db_fullname), int(rec.get("size_bytes") or 0))
+            norm_key = (normalize_filename(match_name), int(rec.get("size_bytes") or 0))
             if norm_key[0]:
                 by_norm_size[norm_key].append(rec)
 
@@ -84,7 +99,7 @@ class RecoveryMatcher:
                                                  "MANUAL_REVIEW", "Hash matches multiple database records"))
                     continue
 
-            key = (item.filename.casefold(), item.size_bytes)
+            key = (self._match_name_for_item(item).casefold(), item.size_bytes)
             candidates = [r for r in by_name_size.get(key, []) if r["id"] not in used_db_ids]
             if len(candidates) == 1:
                 r = candidates[0]
@@ -93,7 +108,7 @@ class RecoveryMatcher:
                                              "FILENAME_SIZE", 0.90, "REVIEW_REQUIRED",
                                              "Exact filename and size; confirm before applying"))
                 continue
-            norm_key = (normalize_filename(item.filename), item.size_bytes)
+            norm_key = (normalize_filename(self._match_name_for_item(item)), item.size_bytes)
             candidates = [r for r in by_norm_size.get(norm_key, []) if r["id"] not in used_db_ids]
             if len(candidates) == 1 and norm_key[0]:
                 r = candidates[0]

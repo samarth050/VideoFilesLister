@@ -19,14 +19,61 @@ class RecoveryScanner:
              excluded_paths=None):
         inventory = []
         excluded = {self.path_key(path) for path in (excluded_paths or ())}
-        candidates = []
+        dvd_roots = set()
+
+        def add_dvd_record(dvd_root):
+            dvd_root = os.path.normpath(dvd_root)
+            if dvd_root in dvd_roots:
+                return
+            dvd_roots.add(dvd_root)
+            if self.path_key(dvd_root) in excluded:
+                return
+            try:
+                size = sum(
+                    os.path.getsize(os.path.join(current_root, filename))
+                    for current_root, _, filenames in os.walk(dvd_root)
+                    for filename in filenames
+                )
+            except OSError as exc:
+                if progress_callback:
+                    progress_callback("scan_error", os.path.basename(dvd_root), str(exc))
+                return
+
+            item = RecoveredFile(
+                dvd_root,
+                os.path.basename(dvd_root),
+                "DVD",
+                size,
+            )
+            inventory.append(item)
+            if progress_callback:
+                progress_callback("scan", len(inventory), item.filename)
+
         for root, dirs, names in os.walk(root_folder):
             if cancel_event and cancel_event.is_set():
                 break
             dirs.sort()
+
+            video_ts_dirs = [directory for directory in dirs
+                             if directory.casefold() == "video_ts"]
+            for directory in video_ts_dirs:
+                add_dvd_record(root)
+            # VIDEO_TS contains the individual VOB parts.  The parent folder
+            # is the record, so do not descend into it or inventory its files.
+            dirs[:] = [directory for directory in dirs
+                       if directory not in video_ts_dirs]
+
+            vob_names = [name for name in names
+                         if os.path.splitext(name)[1].casefold() == ".vob"]
+            if vob_names:
+                dvd_root = (os.path.dirname(root)
+                            if os.path.basename(root).casefold() == "video_ts"
+                            else root)
+                add_dvd_record(dvd_root)
+
             for name in sorted(names):
                 ext = os.path.splitext(name)[1].lower()
-                if ext not in VIDEO_EXTENSIONS:
+                if ext not in VIDEO_EXTENSIONS or ext == ".vob":
                     continue
                 path = os.path.join(root, name)
                 if self.path_key(path) in excluded:
