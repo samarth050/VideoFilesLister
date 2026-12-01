@@ -167,6 +167,7 @@ from utils.movie_scraper import scrape_movie, scrape_category_urls, scrape_categ
 from videosnapper.tabs import VideoSnapperTabs
 from ui.recovery_tab import RecoveryTab
 from ui.storage_capacity_tab import StorageCapacityTab
+from ui.help_tab import HelpTab
 from videosnapper.worker import (
     DEFAULT_CONTACT_SHEET_COLS,
     DEFAULT_CONTACT_SHEET_ROWS,
@@ -2342,6 +2343,7 @@ class FileListerApp:
         recovery_tab = ttk.Frame(self.notebook, style="Main.TFrame")
         capacity_tab = ttk.Frame(self.notebook, style="Main.TFrame")
         dup_tab = ttk.Frame(self.notebook, style="Main.TFrame")
+        help_tab = ttk.Frame(self.notebook, style="Main.TFrame")
         # VideoSnapper is integrated into the same Notebook/root. These are
         # feature tabs only; no second application window is created.
 
@@ -2359,14 +2361,15 @@ class FileListerApp:
             (recovery_tab, "Storage Recovery", "folder.png"),
             (capacity_tab, "Storage Capacity", "database.png"),
             (dup_tab, "Duplicates", "duplicates.png"),
+            (help_tab, "Help", None),
             # VideoSnapper tabs intentionally have no separate icons so they
             # inherit the FileLister notebook styling.
         ]
 
         for tab, label, filename in tab_defs:
             image = None
-            icon_path = RESOURCE_DIR / "assets" / "tab_icons" / filename
-            if icon_path.exists():
+            icon_path = RESOURCE_DIR / "assets" / "tab_icons" / filename if filename else None
+            if icon_path and icon_path.exists():
                 try:
                     image = ImageTk.PhotoImage(Image.open(icon_path).convert("RGBA"))
                     self._tab_images.append(image)
@@ -2391,6 +2394,7 @@ class FileListerApp:
         self.setup_duplicates_tab(dup_tab)
         self.build_gallery_ui()
         self.videosnapper = VideoSnapperTabs(self, self.notebook)
+        self.help_tab = HelpTab(self, help_tab, RESOURCE_DIR / "docs" / "USER_MANUAL.md")
 
     def on_tab_changed(self, event):
         selected_tab = self.notebook.tab(self.notebook.select(), "text")

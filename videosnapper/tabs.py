@@ -49,6 +49,14 @@ class VideoSnapperTabs:
         self.snapshot_paths = []
         self.snapshot_var = tk.StringVar()
         self.font_color_var = tk.StringVar(value="white")
+        self.accent_color_var = tk.StringVar(value=settings.get("videosnapper_accent_color", "#F59E0B"))
+        self.font_family_var = tk.StringVar(value=settings.get("videosnapper_font_family", "DejaVu Sans"))
+        self.text_align_var = tk.StringVar(value=settings.get("videosnapper_text_align", "Center"))
+        self.cover_preset_var = tk.StringVar(value=settings.get("videosnapper_cover_preset", "Portrait 2:3"))
+        self.overlay_var = tk.StringVar(value=settings.get("videosnapper_overlay", "Bottom fade"))
+        self.overlay_opacity_var = tk.IntVar(value=int(settings.get("videosnapper_overlay_opacity", 72)))
+        self.badge_var = tk.StringVar(value=settings.get("videosnapper_badge", ""))
+        self.frame_var = tk.BooleanVar(value=bool(settings.get("videosnapper_frame", True)))
         self.cover_sample_font = tkfont.Font(family="Arial", size=48)
         self._generation_running = False
         self._video_path_request = 0
@@ -111,69 +119,111 @@ class VideoSnapperTabs:
     def _build_cover_tab(self):
         container = ttk.Frame(self.cover_tab)
         container.pack(fill="both", expand=True, padx=12, pady=12)
-        container.columnconfigure(0, weight=0)
+        container.columnconfigure(0, weight=0, minsize=330)
         container.columnconfigure(1, weight=1)
         container.rowconfigure(0, weight=1)
 
-        controls = ttk.LabelFrame(container, text="Cover Creator Settings", padding=10)
+        controls = ttk.LabelFrame(container, text="Design studio", padding=10)
         controls.grid(row=0, column=0, sticky="nsew", padx=(0, 10))
         controls.columnconfigure(1, weight=1)
 
-        ttk.Label(controls, text="Video File").grid(row=0, column=0, sticky="w", pady=3)
-        self.cover_video_entry = ttk.Entry(controls, textvariable=self.video_var, width=58)
+        hint = ttk.Label(
+            controls,
+            text="Build a polished cover from any generated snapshot.",
+            wraplength=300,
+            foreground="#667085",
+        )
+        hint.grid(row=0, column=0, columnspan=4, sticky="w", pady=(0, 8))
+
+        source = ttk.LabelFrame(controls, text="Source", padding=8)
+        source.grid(row=1, column=0, columnspan=4, sticky="ew", pady=(0, 8))
+        source.columnconfigure(1, weight=1)
+        ttk.Label(source, text="Video file").grid(row=0, column=0, sticky="w", pady=3)
+        self.cover_video_entry = ttk.Entry(source, textvariable=self.video_var, width=42)
         self.cover_video_entry.grid(row=0, column=1, sticky="ew", pady=3)
         self._enable_optional_drop(self.cover_video_entry)
-        ttk.Button(controls, text="Browse", command=self.select_video).grid(row=0, column=2, padx=(8, 0))
+        ttk.Button(source, text="Browse", command=self.select_video).grid(row=0, column=2, padx=(8, 0))
 
-        ttk.Label(controls, text="Output Folder").grid(row=1, column=0, sticky="w", pady=3)
-        ttk.Entry(controls, textvariable=self.output_var, width=58).grid(row=1, column=1, sticky="ew", pady=3)
-        ttk.Button(controls, text="Browse", command=self.select_output).grid(row=1, column=2, padx=(8, 0))
+        ttk.Label(source, text="Output folder").grid(row=1, column=0, sticky="w", pady=3)
+        ttk.Entry(source, textvariable=self.output_var, width=42).grid(row=1, column=1, sticky="ew", pady=3)
+        ttk.Button(source, text="Browse", command=self.select_output).grid(row=1, column=2, padx=(8, 0))
 
-        ttk.Button(controls, text="Generate Snapshots", command=self.start_generation).grid(row=2, column=0, sticky="w", pady=(8, 3))
-        ttk.Label(controls, text="Snapshot").grid(row=2, column=1, sticky="w", pady=(8, 3))
-        self.snapshot_cb = ttk.Combobox(controls, textvariable=self.snapshot_var, values=[], state="readonly", width=25)
-        self.snapshot_cb.grid(row=2, column=2, pady=(8, 3))
+        ttk.Button(source, text="Generate snapshots", command=self.start_generation).grid(row=2, column=0, sticky="w", pady=(8, 3))
+        ttk.Label(source, text="Snapshot").grid(row=2, column=1, sticky="e", pady=(8, 3), padx=(8, 4))
+        self.snapshot_cb = ttk.Combobox(source, textvariable=self.snapshot_var, values=[], state="readonly", width=16)
+        self.snapshot_cb.grid(row=2, column=2, pady=(8, 3), sticky="e")
         self.snapshot_cb.bind("<<ComboboxSelected>>", lambda event: self.on_snapshot_selected())
 
-        ttk.Separator(controls, orient="horizontal").grid(row=3, column=0, columnspan=3, sticky="ew", pady=10)
-
-        ttk.Label(controls, text="Cover Layout").grid(row=4, column=0, sticky="w", pady=3)
-        self.layout_cb = ttk.Combobox(controls, values=["Center Title", "Top Banner", "Bottom Banner"], state="readonly")
-        self.layout_cb.current(0)
-        self.layout_cb.grid(row=4, column=1, columnspan=2, sticky="ew", pady=3)
-
-        ttk.Label(controls, text="Title").grid(row=5, column=0, sticky="w", pady=3)
+        type_frame = ttk.LabelFrame(controls, text="Typography", padding=8)
+        type_frame.grid(row=2, column=0, columnspan=4, sticky="ew", pady=(0, 8))
+        type_frame.columnconfigure(1, weight=1)
+        ttk.Label(type_frame, text="Title").grid(row=0, column=0, sticky="w", pady=3)
         self.title_var = tk.StringVar()
-        ttk.Entry(controls, textvariable=self.title_var, width=58).grid(row=5, column=1, columnspan=2, sticky="ew", pady=3)
+        ttk.Entry(type_frame, textvariable=self.title_var, width=38).grid(row=0, column=1, columnspan=3, sticky="ew", pady=3)
 
-        ttk.Label(controls, text="Subtitle").grid(row=6, column=0, sticky="w", pady=3)
+        ttk.Label(type_frame, text="Subtitle").grid(row=1, column=0, sticky="w", pady=3)
         self.subtitle_var = tk.StringVar()
-        ttk.Entry(controls, textvariable=self.subtitle_var, width=58).grid(row=6, column=1, columnspan=2, sticky="ew", pady=3)
+        ttk.Entry(type_frame, textvariable=self.subtitle_var, width=38).grid(row=1, column=1, columnspan=3, sticky="ew", pady=3)
 
-        ttk.Label(controls, text="Title Size").grid(row=7, column=0, sticky="w", pady=3)
+        ttk.Label(type_frame, text="Font").grid(row=2, column=0, sticky="w", pady=3)
+        self.font_cb = ttk.Combobox(type_frame, textvariable=self.font_family_var, values=["DejaVu Sans", "Arial", "Liberation Sans", "DejaVu Serif", "Georgia"], state="readonly", width=18)
+        self.font_cb.grid(row=2, column=1, sticky="ew", pady=3)
+        self.font_cb.bind("<<ComboboxSelected>>", lambda event: self._cover_style_changed())
+        ttk.Label(type_frame, text="Align").grid(row=2, column=2, sticky="e", padx=(8, 4))
+        self.align_cb = ttk.Combobox(type_frame, textvariable=self.text_align_var, values=["Left", "Center", "Right"], state="readonly", width=9)
+        self.align_cb.grid(row=2, column=3, sticky="e", pady=3)
+        self.align_cb.bind("<<ComboboxSelected>>", lambda event: self._cover_style_changed())
+
+        ttk.Label(type_frame, text="Title size").grid(row=3, column=0, sticky="w", pady=3)
         self.title_size = tk.IntVar(value=48)
         self.title_size.trace_add("write", lambda *args: self._cover_style_changed())
-        ttk.Spinbox(controls, from_=8, to=200, textvariable=self.title_size, width=7).grid(row=7, column=1, sticky="w", pady=3)
+        ttk.Spinbox(type_frame, from_=8, to=200, textvariable=self.title_size, width=7).grid(row=3, column=1, sticky="w", pady=3)
 
-        ttk.Label(controls, text="Subtitle Size").grid(row=8, column=0, sticky="w", pady=3)
+        ttk.Label(type_frame, text="Subtitle size").grid(row=3, column=2, sticky="e", padx=(8, 4))
         self.subtitle_size = tk.IntVar(value=24)
         self.subtitle_size.trace_add("write", lambda *args: self._cover_style_changed())
-        ttk.Spinbox(controls, from_=8, to=200, textvariable=self.subtitle_size, width=7).grid(row=8, column=1, sticky="w", pady=3)
+        ttk.Spinbox(type_frame, from_=8, to=200, textvariable=self.subtitle_size, width=7).grid(row=3, column=3, sticky="e", pady=3)
 
-        ttk.Label(controls, text="Font Color").grid(row=9, column=0, sticky="w", pady=3)
-        ttk.Entry(controls, textvariable=self.font_color_var, width=20).grid(row=9, column=1, sticky="w", pady=3)
-        ttk.Button(controls, text="Choose Color", command=self.choose_font_color).grid(row=9, column=2, padx=(8, 0), pady=3)
-        self.color_swatch = tk.Label(controls, width=3, background="white", relief="groove", borderwidth=1)
-        self.color_swatch.grid(row=9, column=3, padx=(8, 0), pady=3)
+        ttk.Label(type_frame, text="Text color").grid(row=4, column=0, sticky="w", pady=3)
+        ttk.Entry(type_frame, textvariable=self.font_color_var, width=12).grid(row=4, column=1, sticky="w", pady=3)
+        ttk.Button(type_frame, text="Choose", command=self.choose_font_color).grid(row=4, column=2, sticky="e", padx=(8, 0), pady=3)
+        self.color_swatch = tk.Label(type_frame, width=3, background="white", relief="groove", borderwidth=1)
+        self.color_swatch.grid(row=4, column=3, sticky="e", padx=(8, 0), pady=3)
+
+        style_frame = ttk.LabelFrame(controls, text="Look & feel", padding=8)
+        style_frame.grid(row=3, column=0, columnspan=4, sticky="ew", pady=(0, 8))
+        style_frame.columnconfigure(1, weight=1)
+        ttk.Label(style_frame, text="Canvas").grid(row=0, column=0, sticky="w", pady=3)
+        self.preset_cb = ttk.Combobox(style_frame, textvariable=self.cover_preset_var, values=["Portrait 2:3", "Square 1:1", "Landscape 16:9"], state="readonly", width=20)
+        self.preset_cb.grid(row=0, column=1, columnspan=2, sticky="ew", pady=3)
+        self.preset_cb.bind("<<ComboboxSelected>>", lambda event: self._cover_style_changed())
+        ttk.Label(style_frame, text="Layout").grid(row=1, column=0, sticky="w", pady=3)
+        self.layout_cb = ttk.Combobox(style_frame, values=["Center Title", "Top Banner", "Bottom Banner", "Bottom Fade", "Minimal"], state="readonly", width=20)
+        self.layout_cb.current(0)
+        self.layout_cb.grid(row=1, column=1, columnspan=2, sticky="ew", pady=3)
+        self.layout_cb.bind("<<ComboboxSelected>>", lambda event: self._cover_style_changed())
+        ttk.Label(style_frame, text="Overlay").grid(row=2, column=0, sticky="w", pady=3)
+        self.overlay_cb = ttk.Combobox(style_frame, textvariable=self.overlay_var, values=["None", "Bottom fade", "Darken", "Top fade"], state="readonly", width=20)
+        self.overlay_cb.grid(row=2, column=1, columnspan=2, sticky="ew", pady=3)
+        self.overlay_cb.bind("<<ComboboxSelected>>", lambda event: self._cover_style_changed())
+        ttk.Label(style_frame, text="Overlay strength").grid(row=3, column=0, sticky="w", pady=3)
+        ttk.Scale(style_frame, from_=0, to=100, variable=self.overlay_opacity_var, command=lambda value: self._cover_style_changed()).grid(row=3, column=1, sticky="ew", pady=3)
+        ttk.Label(style_frame, textvariable=self.overlay_opacity_var, width=4).grid(row=3, column=2, sticky="e")
+        ttk.Label(style_frame, text="Accent").grid(row=4, column=0, sticky="w", pady=3)
+        ttk.Entry(style_frame, textvariable=self.accent_color_var, width=12).grid(row=4, column=1, sticky="w", pady=3)
+        ttk.Button(style_frame, text="Choose", command=self.choose_accent_color).grid(row=4, column=2, sticky="e", pady=3)
+        ttk.Label(style_frame, text="Badge").grid(row=5, column=0, sticky="w", pady=3)
+        ttk.Entry(style_frame, textvariable=self.badge_var, width=20).grid(row=5, column=1, columnspan=2, sticky="ew", pady=3)
+        ttk.Checkbutton(style_frame, text="Add accent frame", variable=self.frame_var, command=self._cover_style_changed).grid(row=6, column=0, columnspan=3, sticky="w", pady=(4, 0))
 
         self.font_sample = ttk.Label(controls, text="Font sample", foreground=self.font_color_var.get(), font=self.cover_sample_font)
-        self.font_sample.grid(row=10, column=0, columnspan=4, sticky="w", pady=(8, 10))
+        self.font_sample.grid(row=4, column=0, columnspan=4, sticky="w", pady=(0, 8))
 
         actions = ttk.Frame(controls)
-        actions.grid(row=11, column=0, columnspan=4, sticky="w")
-        ttk.Button(actions, text="Preview Cover", command=self.compose_cover_preview).pack(side="left", padx=(0, 5))
+        actions.grid(row=5, column=0, columnspan=4, sticky="w")
+        ttk.Button(actions, text="Preview cover", command=self.compose_cover_preview).pack(side="left", padx=(0, 5))
         ttk.Button(actions, text="Reset", command=self.reset_cover_tab).pack(side="left", padx=(0, 5))
-        self.save_cover_button = ttk.Button(actions, text="Save Cover Image", command=self.save_cover, state="disabled")
+        self.save_cover_button = ttk.Button(actions, text="Save cover image", command=self.save_cover, state="disabled")
         self.save_cover_button.pack(side="left")
 
         preview_frame = ttk.LabelFrame(container, text="Cover Preview")
@@ -510,6 +560,12 @@ class VideoSnapperTabs:
             self.font_color_var.set(chosen[1])
             self._cover_style_changed()
 
+    def choose_accent_color(self):
+        chosen = colorchooser.askcolor(color=self.accent_color_var.get(), title="Choose accent color", parent=self.root)
+        if chosen and chosen[1]:
+            self.accent_color_var.set(chosen[1])
+            self._cover_style_changed()
+
     def _cover_style_changed(self):
         try:
             self.cover_sample_font.configure(size=max(8, int(self.title_size.get())))
@@ -532,6 +588,14 @@ class VideoSnapperTabs:
         self.title_size.set(48)
         self.subtitle_size.set(24)
         self.font_color_var.set("white")
+        self.accent_color_var.set("#F59E0B")
+        self.font_family_var.set("DejaVu Sans")
+        self.text_align_var.set("Center")
+        self.cover_preset_var.set("Portrait 2:3")
+        self.overlay_var.set("Bottom fade")
+        self.overlay_opacity_var.set(72)
+        self.badge_var.set("")
+        self.frame_var.set(True)
         self.layout_cb.current(0)
         self.cover_preview_file = None
         self.cover_preview.configure(image="")
@@ -557,7 +621,11 @@ class VideoSnapperTabs:
             with Image.open(start_file) as base:
                 cover = base.copy().convert("RGB")
 
-            target_width, target_height = 380, 580
+            target_width, target_height = {
+                "Portrait 2:3": (420, 630),
+                "Square 1:1": (640, 640),
+                "Landscape 16:9": (720, 405),
+            }.get(self.cover_preset_var.get(), (420, 630))
             cover = ImageOps.fit(cover, (target_width, target_height), Image.LANCZOS, centering=(0.5, 0.5))
             w, h = cover.size
             draw = ImageDraw.Draw(cover)
@@ -569,23 +637,64 @@ class VideoSnapperTabs:
                 except Exception:
                     return fnt.getsize(txt)
 
-            def _load_font(size):
-                for font_name in ("arial.ttf", "DejaVuSans.ttf", "LiberationSans-Regular.ttf"):
+            def _load_font(size, bold=False):
+                family = self.font_family_var.get().strip()
+                names = {
+                    "DejaVu Sans": ("DejaVuSans-Bold.ttf" if bold else "DejaVuSans.ttf"),
+                    "Arial": ("arialbd.ttf" if bold else "arial.ttf"),
+                    "Liberation Sans": ("LiberationSans-Bold.ttf" if bold else "LiberationSans-Regular.ttf"),
+                    "DejaVu Serif": ("DejaVuSerif-Bold.ttf" if bold else "DejaVuSerif.ttf"),
+                    "Georgia": ("georgiab.ttf" if bold else "georgia.ttf"),
+                }
+                preferred = names.get(family, family)
+                for font_name in (preferred, "arialbd.ttf" if bold else "arial.ttf", "DejaVuSans-Bold.ttf" if bold else "DejaVuSans.ttf", "LiberationSans-Regular.ttf"):
                     try:
                         return ImageFont.truetype(font_name, size)
                     except Exception:
                         continue
                 return ImageFont.load_default()
 
-            def _fit_font(text, desired_size, max_width, max_height=None):
+            def _fit_font(text, desired_size, max_width, max_height=None, bold=False):
                 if not text:
-                    return _load_font(desired_size)
+                    return _load_font(desired_size, bold)
                 for size in range(max(8, desired_size), 7, -1):
-                    font = _load_font(size)
+                    font = _load_font(size, bold)
                     tw, th = _text_size(draw, text, font)
                     if tw <= max_width and (max_height is None or th <= max_height):
                         return font
-                return _load_font(8)
+                return _load_font(8, bold)
+
+            def _text_x(text, font):
+                tw, _ = _text_size(draw, text, font)
+                align = self.text_align_var.get()
+                if align == "Left":
+                    return margin
+                if align == "Right":
+                    return w - margin - tw
+                return (w - tw) / 2
+
+            def _draw_label(text, font, y, fill=text_color):
+                if text:
+                    draw.text((_text_x(text, font), y), text, font=font, fill=fill,
+                              stroke_width=max(0, int(font.size / 24)), stroke_fill=(0, 0, 0))
+
+            # Add a readable treatment without destroying the source frame.
+            overlay = self.overlay_var.get()
+            opacity = max(0, min(100, int(self.overlay_opacity_var.get())))
+            if overlay != "None" and opacity:
+                layer = Image.new("RGBA", cover.size, (0, 0, 0, 0))
+                pixels = layer.load()
+                for y in range(h):
+                    if overlay == "Darken":
+                        alpha = int(opacity * 255 / 100)
+                    elif overlay == "Top fade":
+                        alpha = int(opacity * 255 / 100 * max(0, 1 - y / max(1, h * 0.65)))
+                    else:
+                        alpha = int(opacity * 255 / 100 * min(1, y / max(1, h * 0.65)))
+                    for x in range(w):
+                        pixels[x, y] = (0, 0, 0, alpha)
+                cover = Image.alpha_composite(cover.convert("RGBA"), layer).convert("RGB")
+                draw = ImageDraw.Draw(cover)
 
             title = self.title_var.get().strip()
             subtitle = self.subtitle_var.get().strip()
@@ -594,36 +703,43 @@ class VideoSnapperTabs:
             margin = int(w * 0.05)
             max_width = max(w - 2 * margin, 1)
 
-            title_font = _fit_font(title, int(self.title_size.get()), max_width, int(h * 0.25))
+            title_font = _fit_font(title, int(self.title_size.get()), max_width, int(h * 0.25), bold=True)
             subtitle_font = _fit_font(subtitle, int(self.subtitle_size.get()), max_width, int(h * 0.20))
+            accent = self.accent_color_var.get() or "#F59E0B"
+
+            badge = self.badge_var.get().strip()
+            if badge:
+                badge_font = _fit_font(badge, max(12, int(h * 0.035)), max_width * 0.7, int(h * 0.08), bold=True)
+                bw, bh = _text_size(draw, badge, badge_font)
+                bx = margin if self.text_align_var.get() != "Right" else w - margin - bw - 20
+                draw.rounded_rectangle([bx, margin, bx + bw + 20, margin + bh + 14], radius=8, fill=accent)
+                draw.text((bx + 10, margin + 6), badge, font=badge_font, fill=(20, 20, 20))
 
             if layout == "Center Title":
-                if title:
-                    tw, th = _text_size(draw, title, title_font)
-                    draw.text(((w - tw) / 2, h * 0.30), title, font=title_font, fill=text_color)
-                if subtitle:
-                    sw, sh = _text_size(draw, subtitle, subtitle_font)
-                    draw.text(((w - sw) / 2, h * 0.42), subtitle, font=subtitle_font, fill=text_color)
+                _draw_label(title, title_font, h * 0.30)
+                _draw_label(subtitle, subtitle_font, h * 0.42)
             elif layout == "Top Banner":
                 banner_h = int(h * 0.25)
                 draw.rectangle([0, 0, w, banner_h], fill=(0, 0, 0))
-                title_h = 0
-                if title:
-                    tw, title_h = _text_size(draw, title, title_font)
-                    draw.text(((w - tw) / 2, (banner_h - title_h) / 2), title, font=title_font, fill=text_color)
-                if subtitle:
-                    sw, sh = _text_size(draw, subtitle, subtitle_font)
-                    draw.text(((w - sw) / 2, (banner_h - sh) / 2 + title_h), subtitle, font=subtitle_font, fill=text_color)
-            else:
+                _draw_label(title, title_font, banner_h * 0.22)
+                _draw_label(subtitle, subtitle_font, banner_h * 0.64)
+            elif layout == "Bottom Banner":
                 banner_h = int(h * 0.25)
                 draw.rectangle([0, h - banner_h, w, h], fill=(0, 0, 0))
-                title_h = 0
-                if title:
-                    tw, title_h = _text_size(draw, title, title_font)
-                    draw.text(((w - tw) / 2, h - banner_h + (banner_h - title_h) / 2), title, font=title_font, fill=text_color)
-                if subtitle:
-                    sw, sh = _text_size(draw, subtitle, subtitle_font)
-                    draw.text(((w - sw) / 2, h - banner_h + (banner_h - sh) / 2 + title_h), subtitle, font=subtitle_font, fill=text_color)
+                y = h - banner_h + banner_h * 0.20
+                _draw_label(title, title_font, y)
+                _draw_label(subtitle, subtitle_font, y + banner_h * 0.42)
+
+            if layout == "Bottom Fade":
+                _draw_label(title, title_font, h * 0.68)
+                _draw_label(subtitle, subtitle_font, h * 0.84)
+            elif layout == "Minimal":
+                _draw_label(title, title_font, h * 0.08)
+                _draw_label(subtitle, subtitle_font, h * 0.08 + int(h * 0.12))
+
+            if self.frame_var.get():
+                inset = max(6, int(min(w, h) * 0.018))
+                draw.rounded_rectangle([inset, inset, w - inset, h - inset], radius=max(4, inset), outline=accent, width=max(2, inset // 2))
 
             name = os.path.splitext(os.path.basename(self.video_var.get().strip()))[0]
             self.cover_preview_file = os.path.join(tempfile.gettempdir(), f"{name}_cover_preview.jpg")
@@ -665,6 +781,14 @@ class VideoSnapperTabs:
             "videosnapper_rows": self.rows_var.get(),
             "videosnapper_cols": self.cols_var.get(),
             "videosnapper_format": self.format_var.get(),
+            "videosnapper_accent_color": self.accent_color_var.get().strip(),
+            "videosnapper_font_family": self.font_family_var.get(),
+            "videosnapper_text_align": self.text_align_var.get(),
+            "videosnapper_cover_preset": self.cover_preset_var.get(),
+            "videosnapper_overlay": self.overlay_var.get(),
+            "videosnapper_overlay_opacity": self.overlay_opacity_var.get(),
+            "videosnapper_badge": self.badge_var.get().strip(),
+            "videosnapper_frame": self.frame_var.get(),
         })
 
     def update_status(self, text):

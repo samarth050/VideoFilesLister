@@ -24,6 +24,7 @@ a = Analysis(
         ('assets/tab_icons/update.png', 'assets/tab_icons'),
         ('assets/tab_icons/download.png', 'assets/tab_icons'),
         ('assets/tab_icons/duplicates.png', 'assets/tab_icons'),
+        ('docs/USER_MANUAL.md', 'docs'),
     ],
     hiddenimports=['videosnapper', 'videosnapper.tabs', 'videosnapper.worker', 'videosnapper.ffmpeg_utils'],
     hookspath=[],
