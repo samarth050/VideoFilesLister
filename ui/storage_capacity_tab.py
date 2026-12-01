@@ -196,7 +196,13 @@ class StorageCapacityTab:
             messagebox.showerror("Storage Capacity", f"Could not save capacity:\n{exc}", parent=self.parent)
 
     def refresh_saved_capacities(self, storage_ids=None):
-        """Re-read physical usage for saved media paths after catalogue changes."""
+        """Refresh only explicitly requested Storage IDs.
+
+        A drive letter can be reused by different media.  Re-reading every
+        saved media path would therefore attribute the currently attached
+        disk to stale Storage IDs.  With no IDs supplied this method only
+        reloads the saved snapshots for display.
+        """
         try:
             conn = self._connect()
             rows = conn.execute(
@@ -204,7 +210,7 @@ class StorageCapacityTab:
             ).fetchall()
             wanted = set(storage_ids or [])
             for storage_id, media_path in rows:
-                if wanted and storage_id not in wanted:
+                if storage_id not in wanted:
                     continue
                 if not os.path.isdir(media_path):
                     continue
