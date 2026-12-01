@@ -1062,7 +1062,7 @@ class FileListerApp:
             data = scrape_movie(url)
             self._persist_fetched_metadata(file_id, url, data)
         except Exception as e:
-            self.root.after(0, lambda e=e: messagebox.showerror("Error", str(e)))
+            self.root.after(0, lambda e=e: self._fetch_metadata_failed_ui(e))
             return
 
         self.root.after(0, lambda: self._fetch_metadata_ui_update(file_id))
@@ -1221,6 +1221,12 @@ class FileListerApp:
         self.refresh_ui_after_db_update(file_id)
         self.category_combo.configure(state="normal")
         self.status_var.set("Metadata fetched successfully.")
+
+    def _fetch_metadata_failed_ui(self, error):
+        """Restore the metadata controls when a background fetch fails."""
+        self.category_combo.configure(state="normal")
+        self.status_var.set(f"Metadata fetch failed: {error}")
+        messagebox.showerror("Metadata Fetch Error", str(error))
 
     def show_progress_window(self, total):
         self.cancel_upgrade = False

@@ -134,6 +134,8 @@ def scrape_movie(url, timeout=15):
     # only for that host so the existing Rarelust parsing remains unchanged.
     if host == "adultfilmdatabase.com":
         return _scrape_adultfilmdatabase_movie(url, soup)
+    if host == "classic-erotica.net":
+        return _scrape_classic_erotica_movie(url, soup)
     if host == "themoviedb.org":
         return _scrape_tmdb_movie(url, soup)
 
@@ -236,6 +238,7 @@ def _scrape_imdb_movie(url, timeout):
     title_match = re.search(r"/title/(tt\d+)", urlparse(url).path, re.IGNORECASE)
     if not title_match:
         raise ValueError("IMDb URL must contain a title ID, such as tt0160208.")
+    title_id = title_match.group(1)
 
     query = """
         query GetTitle($id: ID!) {
@@ -249,23 +252,28 @@ def _scrape_imdb_movie(url, timeout):
             }
         }
     """
-    response = SESSION.post(
-        "https://api.graphql.imdb.com/",
-        json={"query": query, "variables": {"id": title_match.group(1)}},
-        headers={
-            "Origin": "https://www.imdb.com",
-            "Referer": "https://www.imdb.com/",
-        },
-        timeout=timeout,
-    )
-    response.raise_for_status()
-    payload = response.json()
-    if payload.get("errors"):
-        raise ValueError(payload["errors"][0].get("message", "IMDb lookup failed."))
-
-    title = payload.get("data", {}).get("title")
-    if not title:
-        raise ValueError(f"IMDb title {title_match.group(1)} was not found.")
+    try:
+        response = SESSION.post(
+            "https://api.graphql.imdb.com/",
+            json={"query": query, "variables": {"id": title_id}},
+            headers={
+                "Origin": "https://www.imdb.com",
+                "Referer": "https://www.imdb.com/",
+            },
+            timeout=timeout,
+        )
+        response.raise_for_status()
+        payload = response.json()
+        if payload.get("errors"):
+            raise ValueError(payload["errors"][0].get("message", "IMDb lookup failed."))
+        title = payload.get("data", {}).get("title")
+        if not title:
+            raise ValueError(f"IMDb title {title_id} was not found.")
+    except (requests.RequestException, ValueError):
+        # IMDb may reject GraphQL requests with HTTP 403 while its public
+        # suggestion endpoint remains available.  It provides enough data to
+        # complete a useful metadata fetch without making the UI fail.
+        return _scrape_imdb_suggestion(title_id, timeout)
 
     genre_data = (title.get("genres") or {}).get("genres") or []
     genres = [
@@ -290,6 +298,34 @@ def _scrape_imdb_movie(url, timeout):
         "year": str((title.get("releaseYear") or {}).get("year") or ""),
         "category": ", ".join(dict.fromkeys(genres)),
         "description": plot.strip() if isinstance(plot, str) else "",
+        "images": [image_url] if image_url else [],
+        "size_text": "",
+        "size_bytes": None,
+    }
+
+
+def _scrape_imdb_suggestion(title_id, timeout):
+    """Fallback IMDb title lookup using IMDb's public suggestion endpoint."""
+    response = SESSION.get(
+        f"https://v2.sg.media-imdb.com/suggestion/x/{title_id}.json",
+        timeout=timeout,
+    )
+    response.raise_for_status()
+    payload = response.json()
+    titles = payload.get("d") or []
+    title = next(
+        (item for item in titles if item.get("id", "").casefold() == title_id.casefold()),
+        None,
+    )
+    if not title:
+        raise ValueError(f"IMDb title {title_id} was not found.")
+
+    image_url = title.get("i", {}).get("imageUrl")
+    return {
+        "name": str(title.get("l") or "").strip(),
+        "year": str(title.get("y") or title.get("tl") or ""),
+        "category": "",
+        "description": "",
         "images": [image_url] if image_url else [],
         "size_text": "",
         "size_bytes": None,
@@ -350,6 +386,89 @@ def _scrape_adultfilmdatabase_movie(url, soup):
         "images": images[:2],
         "size_text": "",
         "size_bytes": None,
+    }
+
+
+def _scrape_classic_erotica_movie(url, soup):
+    """Extract metadata from a Classic Erotica WordPress detail page."""
+    title_node = soup.select_one("h1.entry-title, h1")
+    title = title_node.get_text(" ", strip=True) if title_node else ""
+
+    # Classic Erotica uses decade suffixes such as ``(1970s)``.  Store the
+    # decade's first year so it matches records named ``Title.1970``.
+    title_match = re.match(
+        r"^(.*?)\s*\(((?:18|19|20)\d{2})s?\)\s*$", title, re.IGNORECASE
+    )
+    if title_match:
+        name = title_match.group(1).strip()
+        year = title_match.group(2)
+    else:
+        slug = urlparse(url).path.strip("/")
+        slug_match = re.search(r"(.+)-((?:18|19|20)\d{2})s?$", slug, re.IGNORECASE)
+        name = (slug_match.group(1) if slug_match else slug).replace("-", " ").title()
+        year = slug_match.group(2) if slug_match else ""
+
+    category_links = soup.select(
+        ".entry-meta a[rel='category tag'], .entry-meta .cat-links a, .cat-links a"
+    )
+    categories = []
+    for link in category_links:
+        category = link.get_text(" ", strip=True)
+        if category and category.casefold() not in {item.casefold() for item in categories}:
+            categories.append(category)
+
+    def meta_content(selector):
+        node = soup.select_one(selector)
+        return node.get("content", "").strip() if node else ""
+
+    description = (
+        meta_content("meta[name='description']")
+        or meta_content("meta[property='og:description']")
+    )
+
+    # This theme also uses an unrelated sidebar ``.entry-content``.  Scope
+    # the selection to the article so size/type lines and gallery covers are
+    # read from the actual post body.
+    content = soup.select_one("article .pb-content, article .entry-content, .post-content")
+    content_text = content.get_text(" ", strip=True) if content else ""
+    size_info = extract_size_info(content_text)
+    type_match = re.search(r"\bType\s*:\s*([a-z0-9]+)\b", content_text, re.IGNORECASE)
+
+    images = []
+    if content:
+        for image in content.find_all("img"):
+            link = image.find_parent("a", href=True)
+            source = (link.get("href") if link else None) or (
+                image.get("data-src")
+                or image.get("data-lazy-src")
+                or image.get("src")
+            )
+            if not source:
+                continue
+            image_url = urljoin(url, source)
+            image_path = urlparse(image_url).path.lower()
+            if not image_path.endswith((".jpg", ".jpeg", ".png", ".webp")):
+                continue
+            if any(token in image_path for token in ("logo", "avatar", "icon", "banner")):
+                continue
+            image_url = re.sub(
+                r"-\d+x\d+(?=\.(?:jpg|jpeg|png|webp)(?:$|[?#]))",
+                "",
+                image_url,
+                flags=re.IGNORECASE,
+            )
+            if image_url not in images:
+                images.append(image_url)
+
+    return {
+        "name": name,
+        "year": year,
+        "category": ", ".join(categories),
+        "description": description,
+        "images": images[:2],
+        "size_text": size_info["size_text"],
+        "size_bytes": size_info["size_bytes"],
+        "extension": f".{type_match.group(1).lower()}" if type_match else "",
     }
 
 
