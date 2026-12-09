@@ -6,11 +6,16 @@
 # app.py uses RESOURCE_DIR for bundled read-only assets and APP_DIR for
 # user-writable files/databases beside the executable.
 
+from PyInstaller.utils.hooks import collect_data_files
+
+certifi_datas = collect_data_files('certifi')
+
 a = Analysis(
     ['main.py'],
     pathex=[],
     binaries=[],
     datas=[
+        *certifi_datas,
         ('FileLister.ico', '.'),
         ('assets/FileLister.png', 'assets'),
         ('assets/FileLister_header.png', 'assets'),
