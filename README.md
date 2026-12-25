@@ -1,5 +1,18 @@
 # Video Files Lister
 
+## Create the Windows EXE
+
+Open PowerShell in the project folder and run:
+
+```powershell
+& ".\.venv-1\Scripts\python.exe" -m PyInstaller --clean --noconfirm FileLister.spec
+```
+
+The executable is created at `dist\FileLister.exe`. This command rebuilds the
+EXE only; it does not delete or package the user database or `covers` folder.
+Keep those files beside the EXE so the application continues using the existing
+database and cover images.
+
 ## TMDB metadata for the packaged app
 
 To fetch movie metadata from TMDB in the packaged Windows app, configure your
