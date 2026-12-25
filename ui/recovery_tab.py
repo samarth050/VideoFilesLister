@@ -60,8 +60,10 @@ class RecoveryTab:
         row2.pack(fill="x", pady=5)
         ttk.Label(row2, text="New storage ID:", width=22).pack(side="left")
         self.new_storage_var = tk.StringVar()
-        self.new_storage_entry = ttk.Entry(row2, textvariable=self.new_storage_var, width=30)
-        self.new_storage_entry.pack(side="left", padx=(0, 20))
+        self.new_storage_combo = ttk.Combobox(
+            row2, textvariable=self.new_storage_var, state="normal", width=28
+        )
+        self.new_storage_combo.pack(side="left", padx=(0, 20))
         ttk.Label(row2, text="(Storage ID written to approved Files records)").pack(side="left")
 
         row3 = ttk.Frame(source)
@@ -143,6 +145,7 @@ class RecoveryTab:
                 from recovery.recovery_database import RecoveryDatabase
                 values = RecoveryDatabase(db).get_storage_ids()
             self.old_storage_combo["values"] = values
+            self.new_storage_combo["values"] = values
             if self.old_storage_var.get() not in values and values:
                 self.old_storage_var.set(values[0])
         except Exception as exc:
